@@ -114,10 +114,9 @@ export async function generateMeetingRecap(transcript: string): Promise<RecapRes
     );
   }
 
-  const baseUrl = (process.env.OPENAI_BASE_URL?.trim() || DEFAULT_BASE_URL).replace(
-    /\/+$/,
-    ""
-  );
+  const baseUrl = (process.env.OPENAI_BASE_URL?.trim() || DEFAULT_BASE_URL)
+    .replace(/\/+$/, "")
+    .replace(/\/chat\/completions$/i, "");
   const apiUrl = `${baseUrl}/chat/completions`;
   const model = process.env.OPENAI_MODEL?.trim() || DEFAULT_MODEL;
   const isDefaultOpenAI = baseUrl === DEFAULT_BASE_URL;
@@ -172,8 +171,20 @@ export async function generateMeetingRecap(transcript: string): Promise<RecapRes
         );
       }
 
+      let providerDetail = "";
+      try {
+        const errJson = (await response.json()) as {
+          error?: { message?: string };
+        };
+        if (errJson?.error?.message) {
+          providerDetail = ` (${errJson.error.message})`;
+        }
+      } catch {
+        // ignore non-JSON error body
+      }
+
       throw new RecapServiceError(
-        `Не удалось обработать встречу (код ответа OpenAI: ${response.status}).`,
+        `Не удалось обработать встречу (код ответа API: ${response.status})${providerDetail}.`,
         502
       );
     }
